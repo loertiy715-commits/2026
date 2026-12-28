@@ -4,7 +4,7 @@
 
 ## 檔案
 
-- `星禾永續報告書/`：第二版報告書（PDF、Word），以及編製說明與查核問題（Word）
+- `星禾永續報告書/`：第二版報告書（PDF、Word），編製說明與查核問題（Word），以及各部門資料索取清單（Word）
 - `星禾永續報告書/第一版/`：初稿
 - `製作程式/`：產生第二版的 Python 程式；`製作程式/第一版/` 是初稿的程式
 
@@ -20,4 +20,4 @@
 python3 figs.py && bash build.sh && python3 chk.py && python3 comp.py
 ```
 
-`out.docx`、`out.pdf` 是報告書，`comp.docx` 是編製說明與查核問題。內容在 `body.py`，查核問題在 `q.py`。
+`out.docx`、`out.pdf` 是報告書，`comp.docx` 是編製說明與查核問題。執行 `python3 request.py` 會產生各部門資料索取清單 `request.docx`。內容在 `body.py`，查核問題在 `q.py`。
