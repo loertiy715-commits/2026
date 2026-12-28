@@ -72,10 +72,22 @@ LINKS=set()
 SRC={};SEC=[""]
 def _va():
     v=OE("w:vertAlign");v.set(qn("w:val"),"superscript");return v
+MARKS={};YEL="FFE66D";PNK="F9C6C9"
+def rshade(r,col):
+    q=OE("w:shd");q.set(qn("w:val"),"clear");q.set(qn("w:color"),"auto");q.set(qn("w:fill"),col);r._r.get_or_add_rPr().append(q)
+def mark(p,q,t,sz=None):
+    """假設值：黃底＋【假設】＋Q 編號；Q22 為待核對，粉紅底"""
+    todo=q=="Q22";col=PNK if todo else YEL
+    k=MARKS.setdefault(q,[]);nm=f"a{q}x{len(k)+1}";k.append(nm);BM.add(nm);_id[0]+=1
+    a=OE("w:bookmarkStart");a.set(qn("w:id"),str(_id[0]));a.set(qn("w:name"),nm);p._p.append(a)
+    r=run(p,"【待核對】" if todo else "【假設】",sz,True,"B3261E");rshade(r,col)
+    e=OE("w:bookmarkEnd");e.set(qn("w:id"),str(_id[0]));p._p.append(e)
+    r=run(p,t,sz);rshade(r,col);rich(p,f"[[{q}]]",sz)
 def rich(p,t,sz=None,b=None):
-    for x in re.split(r"(\*\*.+?\*\*|\[\[Q\d\d\]\]|\{D[^}]+\})",t):
+    for x in re.split(r"(\{\{Q\d\d\|.+?\}\}|\*\*.+?\*\*|\[\[Q\d\d\]\]|\{D[^}]+\})",t):
         if not x: continue
-        if x[:2]=="**": run(p,x[2:-2],sz,True)
+        if x[:2]=="{{": mark(p,x[2:5],x[6:-2],sz)
+        elif x[:2]=="**": run(p,x[2:-2],sz,True)
         elif x[:2]=="[[":
             link(p,x[2:-2],x[2:-2],11,c=LINK)
             p._p.findall(qn("w:hyperlink"))[-1].find(qn("w:r")).get_or_add_rPr().append(_va())
@@ -107,7 +119,7 @@ def H(l,t,*codes):
     return p
 def shade(c,col):
     q=OE("w:shd");q.set(qn("w:val"),"clear");q.set(qn("w:color"),"auto");q.set(qn("w:fill"),col);c._tc.get_or_add_tcPr().append(q)
-def T(hd,rows,w,sz=9.5,right=(),cap=None,bold_last=False,split=False,bmk=None):
+def T(hd,rows,w,sz=9.5,right=(),cap=None,bold_last=False,split=False,bmk=None,flow=False):
     if cap:
         p=d.add_paragraph();run(p,cap,10,True,NAVY)
         if bmk: bm(p,bmk)
@@ -138,7 +150,7 @@ def T(hd,rows,w,sz=9.5,right=(),cap=None,bold_last=False,split=False,bmk=None):
                 if callable(y): y(p)
                 else: rich(p,str(y),sz,True if head or (bold_last and ri==len(al)-1) else None)
                 if ci in right: p.alignment=AL.RIGHT
-                if head or (len(al)<=9 and ri<len(al)-1): p.paragraph_format.keep_with_next=True
+                if head or (len(al)<=9 and ri<len(al)-1 and not flow): p.paragraph_format.keep_with_next=True
     p=d.add_paragraph(); pf(p,0,0,8)
     return t
 def Fig(f,cap,alt,note=None,w=16.2):
@@ -159,7 +171,7 @@ def fld(p,ins):
         elif k=="i": i=OE("w:instrText");i.set(qn("xml:space"),"preserve");i.text=ins;r._r.append(i)
         else: f=OE("w:fldChar");f.set(qn("w:fldCharType"),k);r._r.append(f)
 hp=s.header.paragraphs[0];run(hp,"星禾電子 2026 年永續報告書｜模擬企業・模擬報告・非真實公開聲明",9,c=GREY)
-fp=s.footer.paragraphs[0];fp.alignment=AL.CENTER;run(fp,"模擬企業・模擬報告・非真實公開聲明　　",8,c=GREY);fld(fp," PAGE ")
+fp=s.footer.paragraphs[0];fp.alignment=AL.CENTER;run(fp,"模擬企業・模擬報告・非真實公開聲明　｜　",8,c=GREY);rshade(run(fp,"【假設】",8,True,"B3261E"),"FFE66D");run(fp," 黃底為編製者假設，非公司資料　　",8,c=GREY);fld(fp," PAGE ")
 
 def Tiles(items):
     n=len(items);w=17/n
@@ -183,7 +195,7 @@ def MG(tp,rows,cap):
             for x in letters: bm(p,f"m{tp}x{x}")
             run(p,l,9.5,True,NAVY); 
         return f
-    T(["項目","說明"],[[[lab(l,ls),(lambda p,ls=ls: run(p,"3-3-"+"、".join(ls),8,c=GREY))],tx] for ls,l,tx in rows],[3,14],cap=cap,split=True)
+    T(["項目","說明"],[[[lab(l,ls),(lambda p,ls=ls: run(p,"3-3-"+"、".join(ls),8,c=GREY))],tx] for ls,l,tx in rows],[3,14],cap=cap,split=True,flow=tp=="P")
 
 def anchor(p):
     """turn the inline picture into one fixed at the page's top-left corner, behind text"""
@@ -277,3 +289,13 @@ def Case(title,rows):
 def ok(p): run(p,"✓ 達成",9,True,GREEN)
 def no(p): run(p,"✕ 未達成",9,True,RED)
 def to(b,t): return lambda p: link(p,b,t,9)
+
+def TA_(q,hd,rows,w,cap,cols=range(9),skip=(),**k):
+    """含假設值的表：表名加標記，假設的儲存格黃底；skip 為公司原有資料"""
+    p=d.add_paragraph();mark(p,q,cap,10);pf(p,6,3,15,True)
+    if k.get("bmk"): bm(p,k.pop("bmk"))
+    t=T(hd,rows,w,**k)
+    for i,ro in enumerate(t.rows[1:]):
+        for j,c in enumerate(ro.cells):
+            if j in cols and (i,j) not in skip: shade(c,"FFF6C4")
+    return t

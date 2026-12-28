@@ -1,5 +1,5 @@
 set -e; export FONTCONFIG_FILE=$PWD/fc.conf; true
-for i in 1 2; do python3 body.py
+for i in 1 2 3; do python3 body.py
 soffice --headless --convert-to 'pdf:writer_pdf_Export:{"ExportBookmarksToPDFDestination":{"type":"boolean","value":"true"},"ExportBookmarks":{"type":"boolean","value":"true"},"UseTaggedPDF":{"type":"boolean","value":"true"}}' out.docx >/dev/null 2>&1
 python3 - <<'P'
 import pymupdf,json
