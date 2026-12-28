@@ -159,7 +159,7 @@ def fld(p,ins):
         elif k=="i": i=OE("w:instrText");i.set(qn("xml:space"),"preserve");i.text=ins;r._r.append(i)
         else: f=OE("w:fldChar");f.set(qn("w:fldCharType"),k);r._r.append(f)
 hp=s.header.paragraphs[0];run(hp,"星禾電子 2026 年永續報告書｜模擬企業・模擬報告・非真實公開聲明",9,c=GREY)
-fp=s.footer.paragraphs[0];fp.alignment=AL.CENTER;fld(fp," PAGE ")
+fp=s.footer.paragraphs[0];fp.alignment=AL.CENTER;run(fp,"模擬企業・模擬報告・非真實公開聲明　　",8,c=GREY);fld(fp," PAGE ")
 
 def Tiles(items):
     n=len(items);w=17/n
@@ -195,3 +195,85 @@ def anchor(p):
         x=il.find(qn(t))
         if x is not None: a.append(x)
     il.getparent().replace(il,a)
+
+# ---- 第三版新增 ----
+from docx.oxml import OxmlElement
+GREEN="1B7F5C"; RED="B3261E"
+NAVS=[("亮點","navH"),("關於","nav1"),("永續經營","nav2"),("重大主題","nav3"),("治理與供應鏈","nav4"),("人才與職場","nav5"),("環境","nav6"),("改善","nav7"),("附錄","navA")]
+def navhdr(sec,cur):
+    sec.header.is_linked_to_previous=False
+    p=sec.header.paragraphs[0]
+    for r in list(p._p)[:]:
+        if r.tag!=qn("w:pPr"): p._p.remove(r)
+    for i,(t,b) in enumerate(NAVS):
+        if i: run(p,"　",8.5,c=GREY)
+        link(p,b,t,8.5,c=NAVY if b==cur else "8A8A8A")
+        if b==cur:
+            r=p._p.findall(qn("w:hyperlink"))[-1].find(qn("w:r")); rp=r.get_or_add_rPr()
+            from docx.text.run import Run
+            x=Run(r,p); x.bold=True; x.underline=True
+def Chapter(t,cur,mark=True):
+    """新的一節：換頁、導覽列標示目前章節，再放一級標題"""
+    d.add_section(); lastp=d.element.body.findall(qn("w:p"))[-1]
+    sp=lastp.pPr.find(qn("w:sectPr")); prev=lastp.getprevious()
+    assert prev.tag==qn("w:p"),prev.tag
+    d.element.body.remove(lastp); prev.get_or_add_pPr(); prev.set_sectPr(sp)
+    n=d.sections[-1]; n.different_first_page_header_footer=False
+    navhdr(n,cur); p=H(1,t); p.paragraph_format.page_break_before=False
+    if mark: bm(p,cur)
+    return p
+def Cols(cols):
+    """三欄亮點：[(標題,色,底色,[(數字,說明)])]"""
+    n=len(cols); w=17/n; t=d.add_table(rows=2,cols=n); t.autofit=False; t.alignment=WD_TABLE_ALIGNMENT.CENTER
+    for g_ in t._tbl.tblGrid.findall(qn("w:gridCol")): g_.set(qn("w:w"),str(int(w*567)))
+    lay=t._tbl.tblPr.find(qn("w:tblLayout"));b=OE("w:tblBorders");e=OE("w:insideV")
+    for k,v in(("val","single"),("sz","48"),("space","0"),("color","FFFFFF")): e.set(qn("w:"+k),v)
+    b.append(e);lay.addprevious(b)
+    for i,(ti,col,bg,items) in enumerate(cols):
+        c=t.rows[0].cells[i];c.width=Cm(w);shade(c,col);p=c.paragraphs[0];run(p,ti,12,True,"FFFFFF");pf(p,5,5,18,True);p.alignment=AL.CENTER
+        c=t.rows[1].cells[i];c.width=Cm(w);shade(c,bg)
+        for j,(big,lab) in enumerate(items):
+            p=c.paragraphs[0] if j==0 else c.add_paragraph()
+            run(p,big,17,True,col);pf(p,7,0,23,True);p.alignment=AL.CENTER
+            p=c.add_paragraph();run(p,lab,9,c="333333");pf(p,0,3 if j<len(items)-1 else 8,13,j<len(items)-1);p.alignment=AL.CENTER
+    p=d.add_paragraph();pf(p,0,2,8)
+def Flow(items,cap=None,bg="EAF2FB",col="1757AC"):
+    """步驟流程：[(標題,說明)]，以箭頭相連"""
+    if cap: p=d.add_paragraph();run(p,cap,10,True,NAVY);pf(p,6,3,15,True)
+    n=len(items);a=.55;w=(17-a*(n-1))/n;ws=[w if i%2==0 else a for i in range(2*n-1)]
+    t=d.add_table(rows=1,cols=2*n-1);t.autofit=False;t.alignment=WD_TABLE_ALIGNMENT.CENTER
+    m=OE("w:tblCellMar")
+    for k in("left","right"):
+        e=OE("w:"+k);e.set(qn("w:w"),"40");e.set(qn("w:type"),"dxa");m.append(e)
+    t._tbl.tblPr.find(qn("w:tblLayout")).addnext(m)
+    for g_,x in zip(t._tbl.tblGrid.findall(qn("w:gridCol")),ws): g_.set(qn("w:w"),str(int(x*567)))
+    t.rows[0]._tr.get_or_add_trPr().append(OE("w:cantSplit"))
+    for i,x in enumerate(ws):
+        c=t.rows[0].cells[i];c.width=Cm(x);p=c.paragraphs[0];p.alignment=AL.CENTER
+        if i%2: c.vertical_alignment=1;run(p,"▶",9,c=col);pf(p,0,0,14);continue
+        shade(c,bg);c.vertical_alignment=1;ti,sub=items[i//2]
+        run(p,ti,11,True,col);pf(p,6,1,16)
+        p=c.add_paragraph();run(p,sub,8.5,c="333333");pf(p,0,6,12.5);p.alignment=AL.CENTER
+    p=d.add_paragraph();pf(p,0,2,8)
+def Case(title,rows):
+    """案例專欄"""
+    t=d.add_table(rows=0,cols=2);t.autofit=False;t.alignment=WD_TABLE_ALIGNMENT.CENTER
+    ws=[2.7,14.3]
+    for g_,x in zip(t._tbl.tblGrid.findall(qn("w:gridCol")),ws): g_.set(qn("w:w"),str(int(x*567)))
+    b=OE("w:tblBorders")
+    for k in("top","left","bottom","right"):
+        e=OE("w:"+k);e.set(qn("w:val"),"single");e.set(qn("w:sz"),"8");e.set(qn("w:space"),"0");e.set(qn("w:color"),"C9762B");b.append(e)
+    lay=t._tbl.tblPr.find(qn("w:tblLayout"));lay.addprevious(b)
+    r=t.add_row();r._tr.get_or_add_trPr().append(OE("w:cantSplit"));c=r.cells[0].merge(r.cells[1]);shade(c,"C9762B")
+    p=c.paragraphs[0];run(p,"案例｜"+title,11,True,"FFFFFF");pf(p,4,4,17,True)
+    for i,(l,x) in enumerate(rows):
+        r=t.add_row();r._tr.get_or_add_trPr().append(OE("w:cantSplit"))
+        for j,y in enumerate((l,x)):
+            c=r.cells[j];c.width=Cm(ws[j]);shade(c,"FDF5EE");p=c.paragraphs[0]
+            if j==0: run(p,y,9.5,True,"8A4B14")
+            else: rich(p,y,9.5)
+            pf(p,3,3,14.5,i<len(rows)-1)
+    p=d.add_paragraph();pf(p,0,2,8)
+def ok(p): run(p,"✓ 達成",9,True,GREEN)
+def no(p): run(p,"✕ 未達成",9,True,RED)
+def to(b,t): return lambda p: link(p,b,t,9)
