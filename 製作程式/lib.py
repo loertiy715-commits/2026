@@ -75,14 +75,15 @@ def _va():
 MARKS={};YEL="FFE66D";PNK="F9C6C9"
 def rshade(r,col):
     q=OE("w:shd");q.set(qn("w:val"),"clear");q.set(qn("w:color"),"auto");q.set(qn("w:fill"),col);r._r.get_or_add_rPr().append(q)
-def mark(p,q,t,sz=None):
+def mark(p,q,t,sz=None,ref=True):
     """假設值：黃底＋【假設】＋Q 編號；Q22 為待核對，粉紅底"""
     todo=q=="Q22";col=PNK if todo else YEL
     k=MARKS.setdefault(q,[]);nm=f"a{q}x{len(k)+1}";k.append(nm);BM.add(nm);_id[0]+=1
     a=OE("w:bookmarkStart");a.set(qn("w:id"),str(_id[0]));a.set(qn("w:name"),nm);p._p.append(a)
     r=run(p,"【待核對】" if todo else "【假設】",sz,True,"B3261E");rshade(r,col)
     e=OE("w:bookmarkEnd");e.set(qn("w:id"),str(_id[0]));p._p.append(e)
-    r=run(p,t,sz);rshade(r,col);rich(p,f"[[{q}]]",sz)
+    r=run(p,t,sz);rshade(r,col)
+    if ref: rich(p,f"[[{q}]]",sz)
 def rich(p,t,sz=None,b=None):
     for x in re.split(r"(\{\{Q\d\d\|.+?\}\}|\*\*.+?\*\*|\[\[Q\d\d\]\]|\{D[^}]+\})",t):
         if not x: continue
@@ -290,9 +291,9 @@ def ok(p): run(p,"✓ 達成",9,True,GREEN)
 def no(p): run(p,"✕ 未達成",9,True,RED)
 def to(b,t): return lambda p: link(p,b,t,9)
 
-def TA_(q,hd,rows,w,cap,cols=range(9),skip=(),**k):
+def TA_(q,hd,rows,w,cap,cols=range(9),skip=(),ref=True,**k):
     """含假設值的表：表名加標記，假設的儲存格黃底；skip 為公司原有資料"""
-    p=d.add_paragraph();mark(p,q,cap,10);pf(p,6,3,15,True)
+    p=d.add_paragraph();mark(p,q,cap,10) if ref else [rshade(run(p,"【假設】",10,True,"B3261E"),YEL),rshade(run(p,cap,10),YEL)];pf(p,6,3,15,True)
     if k.get("bmk"): bm(p,k.pop("bmk"))
     t=T(hd,rows,w,**k)
     for i,ro in enumerate(t.rows[1:]):
